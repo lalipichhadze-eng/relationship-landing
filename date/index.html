@@ -344,6 +344,13 @@ html.lp-gated [data-lp-gated]{display:none!important}
 .lp-ready{position:fixed;inset:auto 0 0;z-index:9998;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
   background:linear-gradient(0deg,#fbf6ee 60%,rgba(251,246,238,0));display:flex;justify-content:center}
 .lp-ready .lp-btn{max-width:440px}
+/* ללי, 1.12: כפתור "לצפות עכשיו ב-3 השלבים" בין "להמשיך לצפות" לקישור, והפס הקבוע מראה כמה נשאר */
+.lp-ready{padding-right:84px}  /* לא מתחת לכפתור הנגישות (66px מימין בתחתית, וכפתור הסגירה שלו) */
+.lp-jump{margin-top:10px}
+.lp-jump + .lp-link{margin-top:2px}
+.lp-ready-note{margin:0;max-width:440px;padding:12px 16px;border-radius:999px;background:#fbf6ee;border:1.5px solid #e2c493;
+  font:600 16px/1.35 'Rubik',system-ui,sans-serif;color:var(--brown,#4a2c17);text-align:center}
+.lp-ready-note[hidden],.lp-ready .lp-btn[hidden]{display:none!important}
 </style>
 <style>.formlock{display:none!important}</style>
 <style>
@@ -2031,10 +2038,11 @@ document.addEventListener('submit',function(e){ t75names(e.target); },true);
     <h3 id="lp-m-watch-t">רגע, עוד לא ראית את 3&nbsp;השלבים</h3>
     <p>בפגישת האבחון אנחנו בונות תוכנית<br>על בסיס מה שאני מראה בהדרכה,<br>אז כדאי לראות אותה<br><span class="lp-mark">לפחות עד החלק של 3&nbsp;השלבים.</span></p>
     <button type="button" class="lp-btn lp-near" id="lp-watch2">להמשיך לצפות</button>
+    <button type="button" class="lp-btn ghost lp-jump" id="lp-jump">לצפות עכשיו ב-3 השלבים</button>
     <button type="button" class="lp-link" id="lp-later">אסיים לצפות אחר כך</button>
   </div>
 </div>
-<div class="lp-ready" id="lp-ready" hidden><button type="button" class="lp-btn" id="lp-ready-btn">ראית את 3 השלבים, לקביעת הפגישה</button></div>
+<div class="lp-ready" id="lp-ready" hidden><p class="lp-ready-note" id="lp-ready-note" aria-live="polite"></p><button type="button" class="lp-btn" id="lp-ready-btn" hidden>ראית את 3 השלבים, לקביעת הפגישה</button></div>
 <script>
 (function(){
   var KEY='lp_gate_v1', VKEY='lp_vpct', PCT=53;
@@ -2043,7 +2051,7 @@ document.addEventListener('submit',function(e){ t75names(e.target); },true);
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches, beh=reduce?'auto':'smooth';
   function px(n,p){ try{ if(window.fbq) fbq('trackCustom',n,p||{}); }catch(e){} }
   /* צפייה: אחוז מקסימלי שנצפה, ממעקב משלו (לא תלוי בפיקסל) */
-  var maxp=+ls(VKEY)||0, fr=document.getElementById('vslframe');
+  var maxp=+ls(VKEY)||0, fr=document.getElementById('vslframe'), lastSec=0, dur=1106, STEP=575;  /* 3 השלבים מתחילים בשנייה 575 */
   function pct(){ return maxp; }
   if(fr){
     var post=function(m){ try{ fr.contentWindow.postMessage(JSON.stringify(m),'https://player.vimeo.com'); }catch(e){} };
@@ -2053,7 +2061,8 @@ document.addEventListener('submit',function(e){ t75names(e.target); },true);
       if(!/vimeo\.com$/.test((e.origin||'').replace(/^https?:\/\//,''))) return;
       var d=e.data; if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(x){ return; } }
       if(!d||!d.event) return; if(d.event==='ready'){ reg(); return; }
-      if(d.event==='timeupdate'||d.event==='playProgress'){ var p=d.data&&d.data.percent; if(p==null) return; p=p<=1?p*100:p;
+      if(d.event==='timeupdate'||d.event==='playProgress'){ if(d.data&&d.data.seconds!=null) lastSec=+d.data.seconds; if(d.data&&d.data.duration) dur=+d.data.duration;
+        var p=d.data&&d.data.percent; if(p==null) return; p=p<=1?p*100:p;
         if(p>maxp){ maxp=p; ls(VKEY,String(Math.round(p))); } }
     });
   }
@@ -2073,15 +2082,27 @@ document.addEventListener('submit',function(e){ t75names(e.target); },true);
   document.getElementById('lp-no').addEventListener('click',function(){ px('GateAnswer',{answer:'no'}); modal('lp-m-no',true); });
   document.getElementById('lp-watch1').addEventListener('click',function(){ modal('lp-m-no',false); toVideo(); });
   /* השכבה השנייה: אחרי שליחה מוצלחת, לפני Calendly */
-  var pending=null, timer=null, ready=document.getElementById('lp-ready');
+  var pending=null, timer=null, ready=document.getElementById('lp-ready'), note=document.getElementById('lp-ready-note'), rbtn=document.getElementById('lp-ready-btn');
+  /* ללי, 1.12: ממשיכים מהמקום שבו עצרה (או מ-3 השלבים), עם קול, בלי לחזור להתחלה */
+  function watchFrom(sec){ if(fr) fr.scrollIntoView({behavior:beh,block:'center'});
+    var vc=document.getElementById('vclick'); if(vc&&!vc.hidden){ vc.hidden=true; var sh=fr&&fr.closest('.video-shell'); if(sh) sh.classList.add('is-playing'); }
+    if(fr){ var post=function(m){ try{ fr.contentWindow.postMessage(JSON.stringify(m),'https://player.vimeo.com'); }catch(e){} };
+      post({method:'setCurrentTime',value:Math.max(0,sec)}); post({method:'setVolume',value:1}); post({method:'setMuted',value:false}); post({method:'play'}); } }
+  /* הפס הקבוע: כמה דקות נשארו עד 3 השלבים, ובסף הופך לכפתור קביעת הפגישה */
+  function paint(){ if(pct()>=PCT){ note.hidden=true; rbtn.hidden=false; return true; }
+    var m=Math.max(1,Math.ceil((dur*PCT/100-lastSec)/60));
+    note.textContent='הקישור לקביעת הפגישה מחכה לך. '+(m===1?'עוד דקה':'עוד '+m+' דקות')+' ל-3 השלבים'; note.hidden=false; rbtn.hidden=true; return false; }
+  function waitReady(){ clearInterval(timer); ready.hidden=false; if(paint()) return; timer=setInterval(function(){ if(paint()) clearInterval(timer); },1000); }
   window.LP_GO=function(url){ if(pct()>=PCT){ location.assign(url); return; } pending=url; px('VideoGatePopup',{action:'show'}); modal('lp-m-watch',true); };
-  document.getElementById('lp-watch2').addEventListener('click',function(){ px('VideoGatePopup',{action:'watch'}); modal('lp-m-watch',false); toVideo();
-    clearInterval(timer); timer=setInterval(function(){ if(pct()<PCT) return; clearInterval(timer); ready.hidden=false; },1000); });
+  document.getElementById('lp-watch2').addEventListener('click',function(){ px('VideoGatePopup',{action:'watch'}); modal('lp-m-watch',false); watchFrom(lastSec-3); waitReady(); });
+  document.getElementById('lp-jump').addEventListener('click',function(){ px('VideoGatePopup',{action:'jump'}); modal('lp-m-watch',false); watchFrom(STEP); waitReady(); });
   document.getElementById('lp-later').addEventListener('click',function(){ px('VideoGatePopup',{action:'skip'}); if(pending) location.assign(pending); });
-  document.getElementById('lp-ready-btn').addEventListener('click',function(){ if(pending) location.assign(pending); });
+  rbtn.addEventListener('click',function(){ if(pending) location.assign(pending); });
+  /* ללי, 1.12: החלון "רגע, עוד לא ראית" נסגר רק דרך הכפתורים שלו, כדי שאף ליד לא תיתקע בלי דרך לקלנדלי */
+  function closeM(m){ if(m.id==='lp-m-watch') return; modal(m.id,false); }
   document.querySelectorAll('.lp-modal').forEach(function(m){
-    m.addEventListener('click',function(e){ if(e.target===m||e.target.hasAttribute('data-close')) modal(m.id,false); }); });
-  addEventListener('keydown',function(e){ if(e.key==='Escape') document.querySelectorAll('.lp-modal').forEach(function(m){ if(!m.hidden) modal(m.id,false); }); });
+    m.addEventListener('click',function(e){ if(e.target===m||e.target.hasAttribute('data-close')) closeM(m); }); });
+  addEventListener('keydown',function(e){ if(e.key==='Escape') document.querySelectorAll('.lp-modal').forEach(function(m){ if(!m.hidden) closeM(m); }); });
 })();
 </script>
 <script>
