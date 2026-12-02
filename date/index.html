@@ -1825,21 +1825,21 @@ details.qa summary{text-wrap:balance}  /* מילה בודדת בשורה האח�
       var body=new URLSearchParams(new FormData(f)).toString();
       var d=Object.fromEntries(new FormData(f)); var attr=ATTR(); for(var k in attr) d[k]=attr[k];
       d.page=location.pathname; d.event_id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()); f.dataset.eventId=d.event_id;
-      d.fbp=COOKIE('_fbp'); d.fbc=COOKIE('_fbc')||(attr.fbclid?'fb.1.'+Date.now()+'.'+attr.fbclid:'');
+      d.fbp=COOKIE('_fbp'); try{ d.video_pct=String(Math.round(+localStorage.getItem('lp_vpct')||0)); }catch(x){ d.video_pct=''; } d.fbc=COOKIE('_fbc')||(attr.fbclid?'fb.1.'+Date.now()+'.'+attr.fbclid:'');
       var EP='https://lali-crm.tail60e96a.ts.net/f/vsl-landing';
       var fname=(f.querySelector('[name=fname]')||{}).value||'';
       var lname=(f.querySelector('[name=lname]')||{}).value||'';
       var email=(f.querySelector('[name=email]')||{}).value||'';
       var url='https://calendly.com/lalipichhadze/naturallove?name='+encodeURIComponent(fname+' '+lname)+'&email='+encodeURIComponent(email);
       var gone=false;
-      var go=function(accepted,eid){ if(gone) return; gone=true; f.dataset.leadAccepted=accepted?'1':'0'; if(accepted&&eid) f.dataset.eventId=eid; f.hidden=true; if(sent){ if(!accepted){ var h=sent.querySelector('.fsent-h'); if(h) h.textContent='ממשיכים לקביעת מועד. עדיין אין אישור לקליטת הפרטים.'; } sent.hidden=false; }
+      var go=function(){ if(gone) return; gone=true; f.hidden=true; if(sent) sent.hidden=false;
         setTimeout(function(){ (window.LP_GO||function(u){ location.assign(u); })(url); },1500); };
       var retry=function(){ try{ var q=new URLSearchParams(); for(var k in d) if(d[k]!=null) q.append(k,String(d[k]));
         if(!(navigator.sendBeacon&&navigator.sendBeacon(EP,q))) fetch(EP,{method:'POST',body:q,mode:'no-cors',keepalive:true}).catch(function(){}); }catch(x){} };
       var ac=window.AbortController?new AbortController():null, tmo=setTimeout(function(){ if(ac) ac.abort(); },10000);
       fetch(EP,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:ac?ac.signal:undefined})
-        .then(function(r){ clearTimeout(tmo); if(!r.ok) throw new Error('http '+r.status); return r.json(); }).then(function(result){ go(result.accepted===true,result.event_id); })
-        .catch(function(){ clearTimeout(tmo); if(gone) return; retry(); go(false); });
+        .then(function(r){ clearTimeout(tmo); if(!r.ok) throw new Error('http '+r.status); go(); })
+        .catch(function(){ clearTimeout(tmo); if(gone) return; retry(); go(); });
     });
   });
 })();
@@ -1863,7 +1863,7 @@ details.qa summary{text-wrap:balance}  /* מילה בודדת בשורה האח�
     var f=lf.querySelector('form'), sent=lf.querySelector('.fsent'), where=i===0?'top':'bottom';
     if(f) f.addEventListener('focusin',function(){ once('FORM-START-'+where,{form:where}); });
     if(sent) new MutationObserver(function(){
-      if(!sent.hidden && f.dataset.leadAccepted==='1' && !done['lead-'+where]){ done['lead-'+where]=1; try{ var eid=f&&f.dataset?f.dataset.eventId:null; fbq('track','Lead',{form:where,landing_page:location.pathname},eid?{eventID:eid}:undefined); }catch(e){} }
+      if(!sent.hidden && !done['lead-'+where]){ done['lead-'+where]=1; try{ var eid=f&&f.dataset?f.dataset.eventId:null; fbq('track','Lead',{form:where},eid?{eventID:eid}:undefined); }catch(e){} }
     }).observe(sent,{attributes:true,attributeFilter:['hidden']});
   });
 
